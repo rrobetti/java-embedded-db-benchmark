@@ -20,7 +20,7 @@ import memory_capacity as common
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--engines", default=",".join(common.ENGINES), type=lambda x: common.csv_list(x, str))
+    parser.add_argument("--engines", default=",".join(common.DEFAULT_ENGINES), type=lambda x: common.csv_list(x, str))
     parser.add_argument("--rows", type=int, default=100000)
     parser.add_argument("--cycles", type=int, default=3)
     parser.add_argument("--idle-seconds", type=float, default=30)
@@ -57,6 +57,7 @@ def identity(args, java, jar):
     result.update({
         "scenario": "memory-reclamation",
         "jarSha256": hashlib.sha256(jar.read_bytes()).hexdigest(),
+        "zdbJarSha256": common.zdb_jar_hash(args.engines),
         "runnerSha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "commonSha256": hashlib.sha256(Path(common.__file__).read_bytes()).hexdigest(),
         "gitCommit": common.command_output(["git", "--no-pager", "rev-parse", "HEAD"]),

@@ -10,7 +10,10 @@
   are meaningful differences, not defects to hide by silently changing SQL.
 - zdb implements a subset of Derby SQL. Its upstream documentation says
   queries scan whole tables and commits write all rows of changed tables;
-  results should be interpreted with those design limits in mind.
+  results should be interpreted with those design limits in mind. The tested
+  release lacks JDBC binary setters/getters, BLOB values and CTEs, so the
+  shared dataset cannot be measured and zdb reports UNSUPPORTED. Its JDBC
+  version says `unreleased`; the report identifies the jar by SHA-256.
 - PGlite4j is PostgreSQL-to-WASM, not a normal PostgreSQL server; threading,
   connection and XA claims must follow the adapter/runtime's actual limits.
 - The working PGlite path uses a repository-local framed transport repair,

@@ -33,7 +33,7 @@ if ($IsWindows) {
 Write-Host "OS=$os arch=$arch logicalCPUs=$cpu physicalRAMBytes=$ram"
 Write-Host 'Resource policy: Java heap cap and supervisor safety checks; no OS hard limit is installed.'
 if (-not (Test-Path 'target/benchmark.jar')) {
-    & (Join-Path $PSScriptRoot 'setup.ps1') -Offline:$offline
+    & (Join-Path $PSScriptRoot 'setup.ps1') -Offline:$offline -BuildOnly
 }
 $nativeTmp = if ($env:BENCHMARK_NATIVE_TMP) { $env:BENCHMARK_NATIVE_TMP } else { Join-Path $PWD 'target/native-tmp' }
 New-Item -ItemType Directory -Force -Path $nativeTmp | Out-Null

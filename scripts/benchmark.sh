@@ -31,7 +31,7 @@ esac
 printf 'OS=%s arch=%s logicalCPUs=%s physicalRAMBytes=%s\n' "$os" "$arch" "$cpus" "$ram"
 echo "Resource policy: Java heap cap and supervisor safety checks; no OS hard limit is installed."
 if [[ ! -f target/benchmark.jar ]]; then
-  if "$offline"; then bash scripts/setup.sh --offline; else bash scripts/setup.sh; fi
+  if "$offline"; then bash scripts/setup.sh --offline --build-only; else bash scripts/setup.sh --build-only; fi
 fi
 native_tmp="${BENCHMARK_NATIVE_TMP:-$PWD/target/native-tmp}"
 mkdir -p "$native_tmp"

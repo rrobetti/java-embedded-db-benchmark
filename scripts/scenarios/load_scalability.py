@@ -21,7 +21,7 @@ import memory_capacity as common
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--engines", default=",".join(common.ENGINES), type=lambda x: common.csv_list(x, str))
+    parser.add_argument("--engines", default=",".join(common.DEFAULT_ENGINES), type=lambda x: common.csv_list(x, str))
     parser.add_argument("--rates", default="10,100,500,1000,5000", type=lambda x: common.csv_list(x, float))
     parser.add_argument("--rows", type=int, default=100000)
     parser.add_argument("--workers", type=int, default=4)
@@ -68,6 +68,7 @@ def identity(args, java, jar):
     result.update({
         "scenario": "load-scalability",
         "jarSha256": hashlib.sha256(jar.read_bytes()).hexdigest(),
+        "zdbJarSha256": common.zdb_jar_hash(args.engines),
         "runnerSha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "commonSha256": hashlib.sha256(Path(common.__file__).read_bytes()).hexdigest(),
         "gitCommit": common.command_output(["git", "--no-pager", "rev-parse", "HEAD"]),
@@ -171,7 +172,7 @@ def write_reports(output, manifest):
         parts = ['<h2>Throughput versus offered target rate</h2>'
                  '<svg viewBox="0 0 720 300" role="img" aria-label="Throughput versus offered target rate">'
                  '<rect width="720" height="300" fill="white"/><path d="M65 20V250H600" fill="none" stroke="#57606a"/>']
-        colors = ("#0969da", "#1a7f37", "#8250df", "#bc4c00")
+        colors = ("#0969da", "#1a7f37", "#8250df", "#bc4c00", "#bf3989")
         for index, engine in enumerate(common.ENGINES):
             coordinates = []
             for rate in rates:

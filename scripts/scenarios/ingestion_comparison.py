@@ -17,7 +17,7 @@ import memory_capacity as capacity
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--engines", default=",".join(capacity.ENGINES))
+    parser.add_argument("--engines", default=",".join(capacity.DEFAULT_ENGINES))
     parser.add_argument("--sizes", default="1000,10000,100000")
     parser.add_argument("--repetitions", type=int, default=3)
     parser.add_argument("--warmup", type=float, default=30)

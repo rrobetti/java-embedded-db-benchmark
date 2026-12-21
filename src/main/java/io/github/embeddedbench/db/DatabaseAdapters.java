@@ -9,6 +9,10 @@ public final class DatabaseAdapters {
     }
 
     public static void initializeDriver(String id) throws SQLException {
+        if ("zdb".equalsIgnoreCase(id)) {
+            ZdbDatabaseAdapter.driver();
+            return;
+        }
         String driver = switch (Objects.requireNonNull(id, "id").toLowerCase(Locale.ROOT)) {
             case "h2" -> "org.h2.Driver";
             case "hsqldb", "hsql" -> "org.hsqldb.jdbc.JDBCDriver";
@@ -34,6 +38,7 @@ public final class DatabaseAdapters {
             case "hsqldb", "hsql" -> new HsqlDbDatabaseAdapter(selectedProfile);
             case "sqlite" -> new SQLiteDatabaseAdapter(selectedProfile);
             case "pglite" -> new PgLiteDatabaseAdapter(selectedProfile);
+            case "zdb" -> new ZdbDatabaseAdapter(selectedProfile);
             default -> throw new IllegalArgumentException("Unknown database: " + id);
         };
     }

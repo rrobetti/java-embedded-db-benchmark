@@ -60,7 +60,7 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--level", choices=("quick", "standard", "comprehensive"), default="quick")
     parser.add_argument("--scenarios", type=lambda x: common.csv_list(x, str), default=list(MODULES))
-    parser.add_argument("--engines", type=lambda x: common.csv_list(x, str), default=list(common.ENGINES))
+    parser.add_argument("--engines", type=lambda x: common.csv_list(x, str), default=list(common.DEFAULT_ENGINES))
     parser.add_argument("--sizes", type=lambda x: common.csv_list(x, int))
     parser.add_argument("--rows", type=int)
     parser.add_argument("--workers", type=lambda x: common.csv_list(x, int))
@@ -310,6 +310,7 @@ def identity(args, schedule, cpu, scope):
     config = {key: value for key, value in vars(args).items()
               if key not in ("output", "resume", "rerun_failed", "dry_run", "inside_systemd_scope")}
     config.update({"plan": schedule, "cpu": cpu, "jarSha256": hashlib.sha256(jar.read_bytes()).hexdigest(),
+                   "zdbJarSha256": common.zdb_jar_hash(args.engines),
                    "systemdScope": scope,
                    "runnerSha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                    "scenarioSha256": {name: hashlib.sha256(Path(module.__file__).read_bytes()).hexdigest()
@@ -333,7 +334,7 @@ def capacity_chart(data, field, title):
     ymax = max(row[field] for row in rows)
     if ymax <= 0:
         return ""
-    colors = ("#0969da", "#1a7f37", "#8250df", "#bc4c00")
+    colors = ("#0969da", "#1a7f37", "#8250df", "#bc4c00", "#bf3989")
     parts = [f'<h3>{html.escape(title)}</h3><svg viewBox="0 0 760 300" role="img" '
              f'aria-label="{html.escape(title, quote=True)}"><path d="M75 20V250H630" fill="none" stroke="#57606a"/>']
     for index, engine in enumerate(common.ENGINES):

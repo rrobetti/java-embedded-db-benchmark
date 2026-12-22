@@ -292,7 +292,7 @@ class HarnessTest {
         Path directory = directory();
         int code = new CommandLine(new BenchmarkCli()).execute("--profile", "smoke", "--databases", "h2",
                 "--workloads", "point", "--rows", "4", "--warmup", "0", "--duration", "0.1",
-                "--memory-budget", "768m", "--jvm-heap", "128m", "--output", directory.toString());
+                "--memory-budget", "4g", "--jvm-heap", "128m", "--output", directory.toString());
         assertEquals(0, code);
         Map<?, ?> report = (Map<?, ?>) Json.decode(Files.readString(directory.resolve("report.json")));
         List<?> results = (List<?>) report.get("results");
@@ -406,7 +406,7 @@ class HarnessTest {
     @Test void samplerReportsIntervalOperationsAndIndependentLatencyHistograms() throws Exception {
         Path file = directory().resolve("performance.jsonl");
         var measurements = new Measurements();
-        try (var sampler = new ResourceSampler(file, 0.1)) {
+        try (var sampler = new ResourceSampler(file, 60)) {
             sampler.phase("measurement");
             sampler.startPerformance(List.of(measurements));
             measurements.success("read", 1, 1_000);

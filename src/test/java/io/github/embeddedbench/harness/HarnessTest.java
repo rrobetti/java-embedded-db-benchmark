@@ -310,7 +310,7 @@ class HarnessTest {
         Path directory = directory();
         int code = new CommandLine(new BenchmarkCli()).execute("--profile", "smoke", "--databases", "zdb,h2",
                 "--workloads", "point", "--rows", "4", "--warmup", "0", "--duration", "0.1",
-                "--memory-budget", "768m", "--jvm-heap", "128m", "--output", directory.toString());
+                "--memory-budget", "4g", "--jvm-heap", "128m", "--output", directory.toString());
         assertEquals(1, code);
         Map<?, ?> report = (Map<?, ?>) Json.decode(Files.readString(directory.resolve("report.json")));
         List<?> results = (List<?>) report.get("results");

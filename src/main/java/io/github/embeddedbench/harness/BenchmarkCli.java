@@ -198,19 +198,25 @@ public final class BenchmarkCli implements Callable<Integer> {
                 supervisorError = supervisorError == null ? "INVALID_CHILD_REPORT" : supervisorError;
             }
         }
-        if (result == null) {
+        Map<String, Object> lastHeartbeat = readHeartbeat(directory.resolve("heartbeat.json"));
+        boolean missingResult = result == null;
+        if (missingResult) {
             String exitKind = childExitKind(directory);
             result = failure(engine, scenario, runId, supervisorError == null ? exitKind : supervisorError,
                     "Child produced no complete result. Inspect stdout.log and stderr.log.");
             String tail = childLogTail(directory);
             result.put("childLogTail", tail.length() > 2_000 ? tail.substring(tail.length() - 2_000) : tail);
         }
-        if (supervisorError != null || process.isAlive() || process.exitValue() != 0 && "OK".equals(result.get("status"))) {
+        boolean supervisorFailure = supervisorError != null || process.isAlive()
+                || process.exitValue() != 0 && "OK".equals(result.get("status"));
+        if (lastHeartbeat != null && (missingResult || supervisorFailure))
+            result.put("lastHeartbeat", lastHeartbeat);
+        if (supervisorFailure) {
             if (result.containsKey("error")) result.put("childError", result.get("error"));
             if (result.containsKey("errorClass")) result.put("childErrorClass", result.get("errorClass"));
             result.put("status", "FAILED"); result.put("valid", false);
             result.put("errorClass", supervisorError == null ? "CHILD_EXIT" : supervisorError);
-            result.put("error", "Supervisor stopped or observed failed child; inspect child logs.");
+            result.put("error", supervisorFailureMessage(supervisorError, options.childDeadline, lastHeartbeat));
         }
         result.put("childExitCode", process.isAlive() ? null : process.exitValue());
         result.put("supervisedWallSeconds", (System.nanoTime() - start) / 1_000_000_000.0);
@@ -233,6 +239,37 @@ public final class BenchmarkCli implements Callable<Integer> {
         }
         writeJson(resultFile, result);
         return result;
+    }
+
+    static Map<String, Object> readHeartbeat(Path path) {
+        try {
+            if (!Files.isRegularFile(path) || Files.size(path) > 65_536) return null;
+            Object decoded = Json.decode(Files.readString(path));
+            if (!(decoded instanceof Map<?, ?> source)) return null;
+            var heartbeat = new LinkedHashMap<String, Object>();
+            for (String key : List.of("sequence", "phase", "recordsLoaded", "completedOperations")) {
+                Object value = source.get(key);
+                if (value instanceof Number || value instanceof String) heartbeat.put(key, value);
+            }
+            return heartbeat.isEmpty() ? null : heartbeat;
+        } catch (IOException | RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    static String supervisorFailureMessage(String supervisorError, long deadlineSeconds,
+                                           Map<String, Object> heartbeat) {
+        String message = "Supervisor stopped the child";
+        if ("CHILD_DEADLINE".equals(supervisorError))
+            message = "Child exceeded its " + deadlineSeconds + "-second deadline";
+        else if (supervisorError != null) message += " (" + supervisorError + ")";
+        if (heartbeat != null) {
+            message += "; last heartbeat: phase=" + heartbeat.getOrDefault("phase", "unknown");
+            if (heartbeat.containsKey("recordsLoaded")) message += ", recordsLoaded=" + heartbeat.get("recordsLoaded");
+            if (heartbeat.containsKey("completedOperations"))
+                message += ", completedOperations=" + heartbeat.get("completedOperations");
+        }
+        return message + ". Inspect stdout.log and stderr.log for child output.";
     }
 
     static void discardIncompleteDatabase(Path runDirectory) throws IOException {

@@ -20,7 +20,8 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SIZES = "1000,10000,50000,100000,250000,500000,1000000,2000000,5000000"
-ENGINES = ("h2", "hsqldb", "sqlite", "pglite")
+DEFAULT_ENGINES = ("h2", "hsqldb", "sqlite", "pglite")
+ENGINES = (*DEFAULT_ENGINES, "zdb")
 GIB = 1024 ** 3
 
 
@@ -36,7 +37,7 @@ def csv_list(value, parse):
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--engines", default=",".join(ENGINES),
+    parser.add_argument("--engines", default=",".join(DEFAULT_ENGINES),
                         type=lambda s: csv_list(s, str))
     parser.add_argument("--sizes", default=DEFAULT_SIZES,
                         type=lambda s: csv_list(s, int), help="Ascending base-table row counts")
@@ -85,6 +86,15 @@ def command_output(command, cwd=ROOT):
     result = subprocess.run(command, cwd=cwd, capture_output=True, text=True, check=True)
     return (result.stdout + result.stderr).strip()
 
+def zdb_jar_hash(engines):
+    if "zdb" not in engines:
+        return None
+    value = os.environ.get("ZDB_JAR", "")
+    path = Path(value)
+    if not value or not path.is_absolute() or not path.is_file():
+        raise RuntimeError("Set ZDB_JAR to the absolute path of a readable zdb release jar")
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
 
 def experiment_identity(args, jar, java):
     def git(*args):
@@ -98,6 +108,7 @@ def experiment_identity(args, jar, java):
         "jvmHeap": args.jvm_heap, "childDeadline": args.child_deadline,
         "inactivityTimeout": args.inactivity_timeout, "seed": args.seed,
         "jarSha256": hashlib.sha256(jar.read_bytes()).hexdigest(),
+        "zdbJarSha256": zdb_jar_hash(args.engines),
         "runnerSha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "gitCommit": git("rev-parse", "HEAD"), "gitDirty": git("status", "--porcelain", "--untracked-files=no"),
         "javaVersion": command_output([java, "-version"]),

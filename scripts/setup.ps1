@@ -1,4 +1,4 @@
-param([switch]$Offline)
+param([switch]$Offline, [switch]$BuildOnly)
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 $env:MAVEN_SKIP_RC = 'true'
@@ -49,15 +49,16 @@ if ($Offline) {
 if ($IsWindows) {
     if (-not (Test-Path './mvnw.cmd')) { throw 'Restore the Maven wrapper.' }
     if (-not $Offline) { & ./mvnw.cmd -B dependency:go-offline; if ($LASTEXITCODE -ne 0) { throw 'Dependency resolution failed.' } }
-    $mavenArgs = @('-B'); if ($Offline) { $mavenArgs += '-o' }; $mavenArgs += 'package'
+    $mavenArgs = @('-B'); if ($Offline) { $mavenArgs += '-o' }; if ($BuildOnly) { $mavenArgs += '-DskipTests' }; $mavenArgs += 'package'
     & ./mvnw.cmd @mavenArgs
 } else {
     if (-not (Test-Path './mvnw')) { throw 'Restore the Maven wrapper.' }
     if (-not $Offline) { & bash ./mvnw -B dependency:go-offline; if ($LASTEXITCODE -ne 0) { throw 'Dependency resolution failed.' } }
-    $mavenArgs = @('./mvnw', '-B'); if ($Offline) { $mavenArgs += '-o' }; $mavenArgs += 'package'
+    $mavenArgs = @('./mvnw', '-B'); if ($Offline) { $mavenArgs += '-o' }; if ($BuildOnly) { $mavenArgs += '-DskipTests' }; $mavenArgs += 'package'
     & bash @mavenArgs
 }
 if ($LASTEXITCODE -ne 0) { throw 'Maven package failed.' }
+if ($BuildOnly) { return }
 & java -Xmx1024m "-Djava.io.tmpdir=$nativeTmp" "-Dorg.sqlite.tmpdir=$nativeTmp" -cp target/benchmark.jar io.github.embeddedbench.db.DatabaseSmoke
 if ($LASTEXITCODE -ne 0) {
     throw 'Connectivity failed. Check the Java version, native OS/architecture support, writable/executable temp storage and Windows DLL/security policy. Set BENCHMARK_NATIVE_TMP to a user-owned directory. No elevated install is attempted.'

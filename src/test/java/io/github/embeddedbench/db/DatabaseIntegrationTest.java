@@ -2,6 +2,7 @@ package io.github.embeddedbench.db;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -20,6 +21,28 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @Timeout(value = 120, unit = TimeUnit.SECONDS)
 class DatabaseIntegrationTest {
+    @Test
+    @EnabledIfEnvironmentVariable(named = "ZDB_JAR", matches = ".+")
+    void zdbUsesRealDriverAndIsolatedInMemoryDatabase() throws Exception {
+        DatabaseAdapters.initializeDriver("zdb");
+        try (DatabaseAdapter first = DatabaseAdapters.create("zdb", "default");
+             DatabaseAdapter second = DatabaseAdapters.create("zdb", "default")) {
+            first.initialize();
+            second.initialize();
+            assertTrue(first.version().contains("SHA-256"));
+            try (Connection one = first.openConnection(); Connection two = second.openConnection();
+                 Statement firstStatement = one.createStatement(); Statement secondStatement = two.createStatement()) {
+                firstStatement.executeUpdate("CREATE TABLE sample (id BIGINT PRIMARY KEY)");
+                firstStatement.executeUpdate("INSERT INTO sample VALUES (1)");
+                secondStatement.executeUpdate("CREATE TABLE sample (id BIGINT PRIMARY KEY)");
+                try (ResultSet rows = secondStatement.executeQuery("SELECT COUNT(*) FROM sample")) {
+                    assertTrue(rows.next());
+                    assertEquals(0, rows.getLong(1));
+                }
+            }
+        }
+    }
+
     @Test
     void loaderPreservesTheOriginalFailureWhenTransactionCleanupAlsoFails() throws Exception {
         SQLException original = new SQLException("insert failed", "08006");

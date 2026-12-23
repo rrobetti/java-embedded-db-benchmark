@@ -3,12 +3,14 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 offline=false
-case "${1:-}" in
-  "") ;;
-  --offline) offline=true ;;
-  *) echo "Usage: bash scripts/setup.sh [--offline]" >&2; exit 2 ;;
-esac
-[[ $# -le 1 ]] || { echo "Too many arguments" >&2; exit 2; }
+build_only=false
+for arg in "$@"; do
+  case "$arg" in
+    --offline) offline=true ;;
+    --build-only) build_only=true ;;
+    *) echo "Usage: bash scripts/setup.sh [--offline] [--build-only]" >&2; exit 2 ;;
+  esac
+done
 export MAVEN_SKIP_RC=true
 os="$(uname -s)"
 arch="$(uname -m)"
@@ -36,6 +38,8 @@ if command -v findmnt >/dev/null && findmnt -no OPTIONS -T "$native_tmp" | grep 
   exit 1
 fi
 [[ -f mvnw ]] || { echo "Maven wrapper is missing; restore mvnw and .mvn/wrapper." >&2; exit 1; }
+package_args=(-B)
+if "$build_only"; then package_args+=(-DskipTests); fi
 if "$offline"; then
   distribution_url="$(sed -n 's/^distributionUrl=//p' .mvn/wrapper/maven-wrapper.properties | tr -d '[:space:]')"
   [[ -n "$distribution_url" ]] || { echo "Missing wrapper distributionUrl." >&2; exit 1; }
@@ -55,11 +59,12 @@ if "$offline"; then
   [[ -x "$cached_maven" ]] || {
     echo "Offline setup requires the pinned Maven distribution already cached. Run online setup first." >&2; exit 1;
   }
-  bash ./mvnw -B -o package
+  bash ./mvnw "${package_args[@]}" -o package
 else
   bash ./mvnw -B dependency:go-offline
-  bash ./mvnw -B package
+  bash ./mvnw "${package_args[@]}" package
 fi
+if "$build_only"; then exit 0; fi
 if ! java -Xmx1024m "-Djava.io.tmpdir=$native_tmp" "-Dorg.sqlite.tmpdir=$native_tmp" -cp target/benchmark.jar io.github.embeddedbench.db.DatabaseSmoke; then
   echo "Connectivity failed. Check the complete error above, Java version, OS/architecture support and native extraction permissions." >&2
   echo "For native loader failures set BENCHMARK_NATIVE_TMP to a user-owned writable executable filesystem; no elevated installation is performed." >&2

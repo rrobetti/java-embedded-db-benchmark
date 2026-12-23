@@ -6,14 +6,17 @@ import org.HdrHistogram.Histogram;
 import org.HdrHistogram.HistogramLogReader;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import picocli.CommandLine;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +25,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class HarnessTest {
     private final List<Path> directories = new ArrayList<>();
@@ -279,8 +283,44 @@ class HarnessTest {
             assertEquals("MEMORY_ADMISSION", ((Map<?, ?>) item).get("errorClass"));
             assertEquals(false, ((Map<?, ?>) item).get("valid"));
         }
+
         for (String extension : List.of("json", "csv", "md", "html"))
             assertTrue(Files.size(directory.resolve("report." + extension)) > 0);
+    }
+
+    @Test void onlySelectedDatabaseIsScheduled() throws Exception {
+        Path directory = directory();
+        int code = new CommandLine(new BenchmarkCli()).execute("--profile", "smoke", "--databases", "h2",
+                "--workloads", "point", "--rows", "4", "--warmup", "0", "--duration", "0.1",
+                "--memory-budget", "4g", "--jvm-heap", "128m", "--output", directory.toString());
+        assertEquals(0, code);
+        Map<?, ?> report = (Map<?, ?>) Json.decode(Files.readString(directory.resolve("report.json")));
+        List<?> results = (List<?>) report.get("results");
+        assertEquals(1, results.size());
+        assertEquals("h2", ((Map<?, ?>) results.getFirst()).get("engine"));
+        assertEquals("OK", ((Map<?, ?>) results.getFirst()).get("status"));
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "ZDB_JAR", matches = ".+")
+    void unsupportedZdbDoesNotPreventOtherSelectedEngines() throws Exception {
+        String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(Files.readAllBytes(Path.of(System.getenv("ZDB_JAR")))));
+        assumeTrue(hash.equals("6fb282060d0172f8bf404585de5f1a7d130250e5761f97a0ece1550b13ffa8c6"));
+        Path directory = directory();
+        int code = new CommandLine(new BenchmarkCli()).execute("--profile", "smoke", "--databases", "zdb,h2",
+                "--workloads", "point", "--rows", "4", "--warmup", "0", "--duration", "0.1",
+                "--memory-budget", "4g", "--jvm-heap", "128m", "--output", directory.toString());
+        assertEquals(1, code);
+        Map<?, ?> report = (Map<?, ?>) Json.decode(Files.readString(directory.resolve("report.json")));
+        List<?> results = (List<?>) report.get("results");
+        assertEquals(2, results.size());
+        Map<?, ?> zdb = (Map<?, ?>) results.stream().filter(r -> "zdb".equals(((Map<?, ?>) r).get("engine"))).findFirst().orElseThrow();
+        Map<?, ?> h2 = (Map<?, ?>) results.stream().filter(r -> "h2".equals(((Map<?, ?>) r).get("engine"))).findFirst().orElseThrow();
+        assertEquals("UNSUPPORTED", zdb.get("status"));
+        assertEquals(false, zdb.get("valid"));
+        assertTrue(zdb.get("error").toString().contains("setBytes"));
+        assertEquals("OK", h2.get("status"));
     }
 
     @Test void noResultFailuresAreClassifiedFromLogsNotExitCodes() throws Exception {
@@ -296,6 +336,24 @@ class HarnessTest {
         assertEquals("CHILD_EXIT", BenchmarkCli.childExitKind(directory));
         Files.writeString(directory.resolve("stdout.log"), "x".repeat(80_000) + "\njava.lang.OutOfMemoryError");
         assertEquals("OOM", BenchmarkCli.childExitKind(directory));
+    }
+
+    @Test void supervisorTimeoutReportsLastHeartbeat() throws Exception {
+        Path heartbeatFile = directory().resolve("heartbeat.json");
+        var heartbeat = Map.<String, Object>of("sequence", 271, "phase", "loading",
+                "recordsLoaded", 18_000, "completedOperations", 0);
+        Files.writeString(heartbeatFile, Json.encode(heartbeat));
+
+        Map<String, Object> decoded = BenchmarkCli.readHeartbeat(heartbeatFile);
+        assertEquals(271L, ((Number) decoded.get("sequence")).longValue());
+        assertEquals("loading", decoded.get("phase"));
+        assertEquals(18_000L, ((Number) decoded.get("recordsLoaded")).longValue());
+        assertEquals(0L, ((Number) decoded.get("completedOperations")).longValue());
+        String message = BenchmarkCli.supervisorFailureMessage(
+                "CHILD_DEADLINE", 270, decoded);
+        assertTrue(message.contains("270-second deadline"));
+        assertTrue(message.contains("phase=loading"));
+        assertTrue(message.contains("recordsLoaded=18000"));
     }
 
     @Test void incompleteDatabaseCleanupOnlyTouchesItsRunDirectory() throws Exception {
@@ -366,7 +424,7 @@ class HarnessTest {
     @Test void samplerReportsIntervalOperationsAndIndependentLatencyHistograms() throws Exception {
         Path file = directory().resolve("performance.jsonl");
         var measurements = new Measurements();
-        try (var sampler = new ResourceSampler(file, 0.1)) {
+        try (var sampler = new ResourceSampler(file, 60)) {
             sampler.phase("measurement");
             sampler.startPerformance(List.of(measurements));
             measurements.success("read", 1, 1_000);

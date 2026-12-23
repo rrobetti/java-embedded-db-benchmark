@@ -3,6 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 import sys
+from unittest.mock import patch
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 
@@ -10,6 +11,21 @@ import memory_capacity as capacity
 
 
 class CapacityTest(unittest.TestCase):
+    def test_zdb_selection_and_jar_identity(self):
+        self.assertEqual(capacity.parse_args(["--engines", "zdb,h2"]).engines, ["zdb", "h2"])
+        self.assertNotIn("zdb", capacity.parse_args([]).engines)
+        with tempfile.TemporaryDirectory() as tmp:
+            jar = Path(tmp) / "zdb.jar"
+            jar.write_bytes(b"first")
+            with patch.dict("os.environ", {"ZDB_JAR": str(jar)}):
+                first = capacity.zdb_jar_hash(["zdb"])
+                jar.write_bytes(b"second")
+                self.assertNotEqual(first, capacity.zdb_jar_hash(["zdb"]))
+            with patch.dict("os.environ", {"ZDB_JAR": "relative.jar"}):
+                with self.assertRaises(RuntimeError):
+                    capacity.zdb_jar_hash(["zdb"])
+                self.assertIsNone(capacity.zdb_jar_hash(["h2"]))
+
     def test_missing_report_displays_supervisor_diagnostic(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)

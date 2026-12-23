@@ -1,7 +1,7 @@
 # Java embedded relational database benchmark
 
 A standalone **Java 25 / JDBC** comparison of H2, HSQLDB, SQLite and
-PGlite4j. Each measured engine/workload runs in a fresh JVM. There is no
+PGlite4j, with an opt-in experimental zdb adapter. Each measured engine/workload runs in a fresh JVM. There is no
 required PostgreSQL server, Docker, Node.js or system Maven installation.
 This is a benchmark harness, not a precomputed leaderboard.
 
@@ -39,6 +39,11 @@ resolves Maven dependencies with the wrapper, packages/tests the project and
 connects to **all four real engines**. First setup requires network access;
 subsequent runs with a built jar do not.
 
+Select only the engines to run with `--databases` (also `--engines` or
+`--engine`); research scripts use `--engines`. If the benchmark launcher
+must build the jar, it skips the full setup's tests and all-engine smoke test.
+Run setup separately to perform those checks.
+
 ```bash
 bash scripts/benchmark.sh --offline --profile smoke \
   --databases h2,hsqldb,sqlite,pglite --workloads point \
@@ -48,6 +53,27 @@ bash scripts/benchmark.sh --offline --profile smoke \
 `--offline` belongs to the scripts, not the Java CLI. It prevents dependency
 downloads when an absent jar must be built; the Maven distribution and all
 dependencies must already be cached. PowerShell setup uses `-Offline`.
+
+### Experimental zdb
+
+zdb is optional and is not included in the default engines or the shaded jar.
+Download [`zdb.jar` from release v2026.12.17.02.10](https://github.com/AdamBien/zdb/releases/tag/v2026.12.17.02.10)
+and verify its SHA-256 is
+`6fb282060d0172f8bf404585de5f1a7d130250e5761f97a0ece1550b13ffa8c6`.
+Set `ZDB_JAR` to its absolute path, then select `zdb`:
+
+```bash
+export ZDB_JAR=/absolute/path/to/zdb.jar
+bash scripts/benchmark.sh --profile smoke --databases zdb,h2 --workloads point
+```
+
+In PowerShell use `$env:ZDB_JAR = 'C:\absolute\path\to\zdb.jar'`.
+The tested release cannot load the shared binary payload (`setBytes` and BLOB
+values are unsupported), and does not support CTEs. Thus zdb runs currently
+report **UNSUPPORTED**, not benchmark scores; other selected engines still run.
+The release reports its version as `unreleased`, so reports include the JAR
+SHA-256. Research manifests also record that hash to prevent mismatched resumes.
+Do not treat unsupported results as a comparison.
 
 ## Research suite
 

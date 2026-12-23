@@ -11,7 +11,7 @@ import java.util.Map;
 public final class BenchmarkOptions {
     @Option(names = "--profile", description = "smoke, quick (default), standard, full, stress, endurance")
     String profile = "quick";
-    @Option(names = {"--databases", "--engines", "--engine"}, split = ",", description = "Comma-separated engines")
+    @Option(names = {"--databases", "--engines", "--engine"}, split = ",", description = "Comma-separated engines (h2, hsqldb, sqlite, pglite, zdb)")
     List<String> engines = List.of("h2", "hsqldb", "sqlite", "pglite");
     @Option(names = {"--workloads", "--scenarios", "--scenario"}, split = ",", description = "Comma-separated workloads")
     List<String> scenarios;

@@ -24,7 +24,7 @@ WORKLOADS = ("point", "indexed-range", "joins", "aggregate")
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--engines", default=",".join(common.ENGINES), type=lambda x: common.csv_list(x, str))
+    parser.add_argument("--engines", default=",".join(common.DEFAULT_ENGINES), type=lambda x: common.csv_list(x, str))
     parser.add_argument("--workloads", default=",".join(WORKLOADS), type=lambda x: common.csv_list(x, str))
     parser.add_argument("--workers", default="1,2,4,8,16,32,64,128", type=lambda x: common.csv_list(x, int))
     parser.add_argument("--rows", type=int, default=100000)
@@ -68,6 +68,7 @@ def identity(args, java, jar):
     params.update({
         "scenario": "read-scalability",
         "jarSha256": hashlib.sha256(jar.read_bytes()).hexdigest(),
+        "zdbJarSha256": common.zdb_jar_hash(args.engines),
         "runnerSha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "commonSha256": hashlib.sha256(Path(common.__file__).read_bytes()).hexdigest(),
         "gitCommit": common.command_output(["git", "--no-pager", "rev-parse", "HEAD"]),
@@ -115,7 +116,7 @@ def svg_chart(rows, workload, field, title):
         return ""
     xs = sorted({row["workers"] for row in points})
     ymax = max(row[field] for row in points) or 1
-    colors = ("#0969da", "#1a7f37", "#8250df", "#bc4c00")
+    colors = ("#0969da", "#1a7f37", "#8250df", "#bc4c00", "#bf3989")
     parts = [f'<h3>{html.escape(title)} — {html.escape(workload)}</h3>',
              '<svg viewBox="0 0 720 300" role="img" aria-label="'
              + html.escape(title, quote=True) + '"><rect width="720" height="300" fill="white"/>',

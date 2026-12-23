@@ -338,6 +338,24 @@ class HarnessTest {
         assertEquals("OOM", BenchmarkCli.childExitKind(directory));
     }
 
+    @Test void supervisorTimeoutReportsLastHeartbeat() throws Exception {
+        Path heartbeatFile = directory().resolve("heartbeat.json");
+        var heartbeat = Map.<String, Object>of("sequence", 271, "phase", "loading",
+                "recordsLoaded", 18_000, "completedOperations", 0);
+        Files.writeString(heartbeatFile, Json.encode(heartbeat));
+
+        Map<String, Object> decoded = BenchmarkCli.readHeartbeat(heartbeatFile);
+        assertEquals(271L, ((Number) decoded.get("sequence")).longValue());
+        assertEquals("loading", decoded.get("phase"));
+        assertEquals(18_000L, ((Number) decoded.get("recordsLoaded")).longValue());
+        assertEquals(0L, ((Number) decoded.get("completedOperations")).longValue());
+        String message = BenchmarkCli.supervisorFailureMessage(
+                "CHILD_DEADLINE", 270, decoded);
+        assertTrue(message.contains("270-second deadline"));
+        assertTrue(message.contains("phase=loading"));
+        assertTrue(message.contains("recordsLoaded=18000"));
+    }
+
     @Test void incompleteDatabaseCleanupOnlyTouchesItsRunDirectory() throws Exception {
         Path run = directory();
         Path database = run.resolve("database");
